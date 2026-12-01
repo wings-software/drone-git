@@ -8,12 +8,12 @@ if [ -n "$PLUGIN_OUTPUT_FILE_PATHS_CONTENT" ]; then
     FILE_PATHS=$(printf '%s' "$PLUGIN_OUTPUT_FILE_PATHS_CONTENT" | tr ',' ' ')
     for FILE_PATH in $FILE_PATHS; do
       READ_PATH="$FILE_PATH"
+      WORKDIR="${HARNESS_WORKDIR%/}"
       case "$FILE_PATH" in
-        /*)
-          if [ -n "$HARNESS_WORKDIR" ] && [ -d "$HARNESS_WORKDIR" ]; then
-            if [ ! -e "$FILE_PATH" ] && [ -n "$HARNESS_WORKDIR" ] && [ -e "${HARNESS_WORKDIR%/}$FILE_PATH" ]; then
-              READ_PATH="${HARNESS_WORKDIR%/}$FILE_PATH"
-            fi
+        "$WORKDIR"|"$WORKDIR"/*) ;;
+        *)
+          if [ -n "$WORKDIR" ] && [ -e "${WORKDIR}${FILE_PATH}" ]; then
+            READ_PATH="${WORKDIR}${FILE_PATH}"
           fi
           ;;
       esac

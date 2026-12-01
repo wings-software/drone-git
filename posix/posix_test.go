@@ -91,12 +91,16 @@ func TestCopyFileContentHarnessWorkdir(t *testing.T) {
 			if err := os.WriteFile(existing, []byte("short"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			underWorkdir := filepath.Join(workdir, "already.txt")
+			if err := os.WriteFile(underWorkdir, []byte("short"), 0644); err != nil {
+				t.Fatal(err)
+			}
 			outputPath := filepath.Join(t.TempDir(), "output")
 
 			cmd := exec.Command(shellPath, script)
 			cmd.Dir = stageDir
 			cmd.Env = append(os.Environ(),
-				"PLUGIN_OUTPUT_FILE_PATHS_CONTENT="+absPath+",rel.txt,"+existing,
+				"PLUGIN_OUTPUT_FILE_PATHS_CONTENT="+absPath+",rel.txt,"+existing+","+underWorkdir,
 				"HARNESS_WORKDIR="+workdir+"/",
 				"DRONE_OUTPUT="+outputPath,
 			)
@@ -109,7 +113,7 @@ func TestCopyFileContentHarnessWorkdir(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := absPath + "=c2hvcnQK\nrel.txt=c2hvcnQK\n" + existing + "=c2hvcnQK\n"
+			want := absPath + "=c2hvcnQK\nrel.txt=c2hvcnQK\n" + existing + "=c2hvcnQK\n" + underWorkdir + "=c2hvcnQK\n"
 			if string(got) != want {
 				t.Errorf("want output %q, got %q\n%s", want, got, output)
 			}
