@@ -7,7 +7,20 @@
 if [ -n "$PLUGIN_OUTPUT_FILE_PATHS_CONTENT" ]; then
     FILE_PATHS=$(printf '%s' "$PLUGIN_OUTPUT_FILE_PATHS_CONTENT" | tr ',' ' ')
     for FILE_PATH in $FILE_PATHS; do
-      FILE_CONTENT=$(cat "$FILE_PATH")
+      READ_PATH="$FILE_PATH"
+      case "$FILE_PATH" in
+        /*)
+          if [ -n "$HARNESS_WORKDIR" ] && [ -d "$HARNESS_WORKDIR" ]; then
+            if [ ! -e "$FILE_PATH" ] && [ -n "$HARNESS_WORKDIR" ] && [ -e "${HARNESS_WORKDIR%/}$FILE_PATH" ]; then
+              READ_PATH="${HARNESS_WORKDIR%/}$FILE_PATH"
+            fi
+          fi
+          ;;
+      esac
+      if [ ! -e "$READ_PATH" ]; then
+        echo "[WARN] output file not found: $FILE_PATH" >&2
+      fi
+      FILE_CONTENT=$(cat "$READ_PATH")
       FILE_CONTENT_BASE_64=$(printf '%s\n' "$FILE_CONTENT" | base64)
       FIXED_FILE_CONTENT=$(echo $FILE_CONTENT_BASE_64 | tr = -)
       echo "$FILE_PATH=$FIXED_FILE_CONTENT" >> "$DRONE_OUTPUT"

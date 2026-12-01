@@ -58,6 +58,65 @@ func TestCopyFileContentPosixShells(t *testing.T) {
 	}
 }
 
+func TestCopyFileContentHarnessWorkdir(t *testing.T) {
+	script, err := filepath.Abs("copy-file-content")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, shell := range []string{"sh", "dash", "bash"} {
+		shell := shell
+		t.Run(shell, func(t *testing.T) {
+			shellPath, err := exec.LookPath(shell)
+			if err != nil {
+				t.Skipf("%s not available", shell)
+			}
+
+			workdir := t.TempDir()
+			absPath := "/ci26395-" + filepath.Base(workdir) + "/step/c.txt"
+			if _, err := os.Stat(absPath); err == nil {
+				t.Skipf("%s unexpectedly exists", absPath)
+			}
+			stageDir := filepath.Join(workdir, filepath.Dir(absPath))
+			if err := os.MkdirAll(stageDir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(workdir, absPath), []byte("short"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(stageDir, "rel.txt"), []byte("short"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			existing := filepath.Join(t.TempDir(), "existing.txt")
+			if err := os.WriteFile(existing, []byte("short"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			outputPath := filepath.Join(t.TempDir(), "output")
+
+			cmd := exec.Command(shellPath, script)
+			cmd.Dir = stageDir
+			cmd.Env = append(os.Environ(),
+				"PLUGIN_OUTPUT_FILE_PATHS_CONTENT="+absPath+",rel.txt,"+existing,
+				"HARNESS_WORKDIR="+workdir+"/",
+				"DRONE_OUTPUT="+outputPath,
+			)
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%s failed: %v\n%s", shell, err, output)
+			}
+
+			got, err := os.ReadFile(outputPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := absPath + "=c2hvcnQK\nrel.txt=c2hvcnQK\n" + existing + "=c2hvcnQK\n"
+			if string(got) != want {
+				t.Errorf("want output %q, got %q\n%s", want, got, output)
+			}
+		})
+	}
+}
+
 func TestCommits(t *testing.T) {
 	remote := fixtureRemote(t)
 
