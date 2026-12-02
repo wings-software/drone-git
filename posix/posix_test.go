@@ -426,3 +426,64 @@ var tests = []struct {
 		text:   "bonjour monde\n",
 	},
 }
+
+func TestCopyFileContentHarnessWorkdirSlashes(t *testing.T) {
+	script, err := filepath.Abs("copy-file-content")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, shell := range []string{"sh", "dash", "bash"} {
+		for _, suffix := range []string{"", "/"} {
+			shell, suffix := shell, suffix
+			t.Run(shell+"/workdir"+suffix, func(t *testing.T) {
+				shellPath, err := exec.LookPath(shell)
+				if err != nil {
+					t.Skipf("%s not available", shell)
+				}
+
+				workdir := t.TempDir()
+				absPath := "/ci26395-" + filepath.Base(workdir) + "/step/c.txt"
+				if err := os.MkdirAll(filepath.Join(workdir, filepath.Dir(absPath)), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(workdir, absPath), []byte("short"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				underWorkdir := filepath.Join(workdir, "already.txt")
+				if err := os.WriteFile(underWorkdir, []byte("short"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				decoy := filepath.Join(workdir, underWorkdir)
+				if err := os.MkdirAll(filepath.Dir(decoy), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(decoy, []byte("wrong"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				outputPath := filepath.Join(t.TempDir(), "output")
+
+				cmd := exec.Command(shellPath, script)
+				cmd.Dir = workdir
+				cmd.Env = append(os.Environ(),
+					"PLUGIN_OUTPUT_FILE_PATHS_CONTENT="+absPath+","+underWorkdir,
+					"HARNESS_WORKDIR="+workdir+suffix,
+					"DRONE_OUTPUT="+outputPath,
+				)
+				output, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("%s failed: %v\n%s", shell, err, output)
+				}
+
+				got, err := os.ReadFile(outputPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := absPath + "=c2hvcnQK\n" + underWorkdir + "=c2hvcnQK\n"
+				if string(got) != want {
+					t.Errorf("want output %q, got %q\n%s", want, got, output)
+				}
+			})
+		}
+	}
+}

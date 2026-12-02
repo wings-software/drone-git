@@ -12,8 +12,8 @@ if [ -n "$PLUGIN_OUTPUT_FILE_PATHS_CONTENT" ]; then
       case "$FILE_PATH" in
         "$WORKDIR"|"$WORKDIR"/*) ;;
         /*)
-          if [ -n "$WORKDIR" ] && [ -e "${WORKDIR}/${FILE_PATH#/}" ]; then
-            READ_PATH="${WORKDIR}/${FILE_PATH#/}"
+          if [ -n "$WORKDIR" ] && [ -e "${WORKDIR}${FILE_PATH}" ]; then
+            READ_PATH="${WORKDIR}${FILE_PATH}"
           fi
           ;;
         *) ;;
