@@ -11,11 +11,12 @@ if [ -n "$PLUGIN_OUTPUT_FILE_PATHS_CONTENT" ]; then
       WORKDIR="${HARNESS_WORKDIR%/}"
       case "$FILE_PATH" in
         "$WORKDIR"|"$WORKDIR"/*) ;;
-        *)
-          if [ -n "$WORKDIR" ] && [ -e "${WORKDIR}${FILE_PATH}" ]; then
-            READ_PATH="${WORKDIR}${FILE_PATH}"
+        /*)
+          if [ -n "$WORKDIR" ] && [ -e "${WORKDIR}/${FILE_PATH#/}" ]; then
+            READ_PATH="${WORKDIR}/${FILE_PATH#/}"
           fi
           ;;
+        *) ;;
       esac
       if [ ! -e "$READ_PATH" ]; then
         echo "[WARN] output file not found: $FILE_PATH" >&2

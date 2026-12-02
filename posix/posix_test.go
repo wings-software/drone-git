@@ -91,6 +91,10 @@ func TestCopyFileContentHarnessWorkdir(t *testing.T) {
 			if err := os.WriteFile(existing, []byte("short"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.WriteFile(workdir+"rel.txt", []byte("wrong"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Remove(workdir + "rel.txt") })
 			underWorkdir := filepath.Join(workdir, "already.txt")
 			if err := os.WriteFile(underWorkdir, []byte("short"), 0644); err != nil {
 				t.Fatal(err)
