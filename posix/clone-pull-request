@@ -26,7 +26,20 @@ fi
 set -e
 set -x
 
-git fetch ${FLAGS} origin +refs/heads/${DRONE_COMMIT_BRANCH}:
+# fetch.uriProtocols lets a server that supports packfile URIs (e.g. GitStore
+# snapshot packs) hand out a URL for a prebuilt pack that git downloads over
+# https before the regular fetch negotiation. Servers that don't advertise
+# the capability ignore it. The depth, if any, comes from PLUGIN_DEPTH.
+#
+# git fails the whole fetch if the pack can't be downloaded (e.g. the storage
+# host is blocked by a firewall or proxy), so set HARNESS_GIT_DISABLE_PACKFILE_URIS=true
+# to opt out.
+URI_PROTOCOLS_FLAGS="-c fetch.uriProtocols=https"
+if [ "$HARNESS_GIT_DISABLE_PACKFILE_URIS" = "true" ]; then
+	URI_PROTOCOLS_FLAGS=""
+fi
+
+git ${URI_PROTOCOLS_FLAGS} fetch ${FLAGS} origin +refs/heads/${DRONE_COMMIT_BRANCH}:
 
 if [ "$DRONE_PR_MERGE_STRATEGY_BRANCH" = "true" ]; then
   git checkout -B ${DRONE_COMMIT_BRANCH} origin/${DRONE_COMMIT_BRANCH}

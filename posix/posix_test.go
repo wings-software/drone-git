@@ -125,6 +125,133 @@ func TestCopyFileContentHarnessWorkdir(t *testing.T) {
 	}
 }
 
+// The target branch fetch of the merge commit PR strategy opts in to packfile
+// URIs (fetch.uriProtocols) so servers that support them can hand out a URL
+// for a prebuilt pack. Depth must keep coming from PLUGIN_DEPTH, and no other
+// git invocation should get the setting. HARNESS_GIT_DISABLE_PACKFILE_URIS=true
+// opts out.
+func TestClonePullRequestFetchUriProtocols(t *testing.T) {
+	script, err := filepath.Abs("clone-pull-request")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		env  []string
+		want []string
+	}{
+		{
+			name: "merge commit with depth",
+			env:  []string{"PLUGIN_DEPTH=50"},
+			want: []string{
+				"-c fetch.uriProtocols=https fetch --depth=50 origin +refs/heads/main:",
+				"checkout 1111111 -B main",
+				"fetch origin refs/pull/7/head:",
+				"merge 2222222",
+			},
+		},
+		{
+			name: "merge commit without depth",
+			want: []string{
+				"-c fetch.uriProtocols=https fetch origin +refs/heads/main:",
+				"checkout 1111111 -B main",
+				"fetch origin refs/pull/7/head:",
+				"merge 2222222",
+			},
+		},
+		{
+			name: "merge commit with branch merge strategy",
+			env:  []string{"PLUGIN_DEPTH=50", "DRONE_PR_MERGE_STRATEGY_BRANCH=true"},
+			want: []string{
+				"-c fetch.uriProtocols=https fetch --depth=50 origin +refs/heads/main:",
+				"checkout -B main origin/main",
+				"fetch origin refs/pull/7/head:",
+				"merge 2222222",
+			},
+		},
+		{
+			name: "kill switch disables packfile uris",
+			env:  []string{"PLUGIN_DEPTH=50", "HARNESS_GIT_DISABLE_PACKFILE_URIS=true"},
+			want: []string{
+				"fetch --depth=50 origin +refs/heads/main:",
+				"checkout 1111111 -B main",
+				"fetch origin refs/pull/7/head:",
+				"merge 2222222",
+			},
+		},
+		{
+			name: "kill switch only honors true",
+			env:  []string{"HARNESS_GIT_DISABLE_PACKFILE_URIS=false"},
+			want: []string{
+				"-c fetch.uriProtocols=https fetch origin +refs/heads/main:",
+				"checkout 1111111 -B main",
+				"fetch origin refs/pull/7/head:",
+				"merge 2222222",
+			},
+		},
+		{
+			name: "source branch strategy",
+			env:  []string{"PLUGIN_DEPTH=50", "PLUGIN_PR_CLONE_STRATEGY=SourceBranch"},
+			want: []string{
+				"fetch --depth=50 origin refs/pull/7/head:",
+				"checkout 2222222 -B feature",
+			},
+		},
+	}
+
+	for _, shell := range []string{"sh", "dash", "bash"} {
+		shell := shell
+		shellPath, err := exec.LookPath(shell)
+		for _, test := range tests {
+			test := test
+			t.Run(shell+"/"+test.name, func(t *testing.T) {
+				if err != nil {
+					t.Skipf("%s not available", shell)
+				}
+
+				// stub git that records its arguments, one invocation per line
+				binDir := t.TempDir()
+				logPath := filepath.Join(t.TempDir(), "git.log")
+				stub := "#!/bin/sh\necho \"$@\" >> \"$GIT_ARGS_LOG\"\n"
+				if err := os.WriteFile(filepath.Join(binDir, "git"), []byte(stub), 0755); err != nil {
+					t.Fatal(err)
+				}
+
+				cmd := exec.Command(shellPath, script)
+				cmd.Env = append(os.Environ(),
+					"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+					"GIT_ARGS_LOG="+logPath,
+					"PLUGIN_DEPTH=",
+					"PLUGIN_PR_CLONE_STRATEGY=",
+					"DRONE_PR_MERGE_STRATEGY_BRANCH=",
+					"HARNESS_GIT_DISABLE_PACKFILE_URIS=",
+					"DRONE_COMMIT_BRANCH=main",
+					"DRONE_SOURCE_BRANCH=feature",
+					"DRONE_COMMIT_BEFORE=1111111",
+					"DRONE_COMMIT_SHA=2222222",
+					"DRONE_COMMIT_REF=refs/pull/7/head",
+				)
+				cmd.Env = append(cmd.Env, test.env...)
+				output, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("%s failed: %v\n%s", shell, err, output)
+				}
+
+				raw, err := os.ReadFile(logPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := strings.Split(strings.TrimSpace(string(raw)), "\n")
+				if strings.Join(got, "\n") != strings.Join(test.want, "\n") {
+					t.Errorf("unexpected git invocations\nwant:\n%s\ngot:\n%s",
+						strings.Join(test.want, "\n"), strings.Join(got, "\n"))
+				}
+			})
+		}
+	}
+}
+
 func TestCommits(t *testing.T) {
 	remote := fixtureRemote(t)
 
