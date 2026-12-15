@@ -38,7 +38,7 @@ if [ ! -d .git ]; then
   # borrow objects from a local reference repository when one is usable,
   # equivalent to clone --reference-if-able. accepts either a working tree
   # or a bare repository, and is skipped when the path is not a repository.
-  REFERENCE_REPO="${PLUGIN_REFERENCE_REPO:-/mnt/cache/repo}"
+  REFERENCE_REPO="${PLUGIN_REFERENCE_REPO:-/opt/git-mirror/repo}"
   if [ -n "${REFERENCE_REPO}" ]; then
     ALTERNATES=""
     if [ -d "${REFERENCE_REPO}/.git/objects" ]; then

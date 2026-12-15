@@ -56,6 +56,17 @@ RUN rm -rf /usr/share/doc/perl-IO-Socket-SSL \
           /usr/share/doc/perl-Net-SSLeay/examples/server_key.pem
 
 
+# Demo: bake a reference copy of kubernetes/kubernetes into the image so the
+# clone step borrows its objects instead of refetching them over the network.
+# Copied from the kubernetes/ checkout in the build context rather than cloned
+# here, so the build does not depend on the network. Only the object store is
+# needed, so just .git is copied and marked bare.
+# Lives under /opt rather than /tmp because container runtimes frequently mount
+# a tmpfs over /tmp, which would hide the baked repository at run time.
+COPY kubernetes/.git /opt/git-mirror/repo
+RUN git --git-dir=/opt/git-mirror/repo config core.bare true && \
+    chmod -R a+rX /opt/git-mirror
+
 # Add enhanced binary with embedded scc and telemetry
 # The binary embeds all posix scripts, so we don't need to copy them separately
 COPY --from=drone-git-builder /out/drone-git /usr/local/bin/drone-git
