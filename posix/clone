@@ -150,6 +150,12 @@ sh "$dir/common"
 # a reference copy, in which case there is nothing left to fetch or check out.
 if [ -f .git/mirror-complete ]; then
 	rm -f .git/mirror-complete
+	# the copy brought the objects and refs across, so the working tree can be
+	# written straight from them with no network access. this runs after the
+	# sparse-checkout setup in common, so a sparse spec still applies.
+	git checkout -qf "${DRONE_COMMIT_BRANCH}" 2> /dev/null \
+		|| git checkout -qf HEAD 2> /dev/null \
+		|| echo "[INFO] nothing to check out from the reference repository"
 else
 	case $CLONE_TYPE in
 	pull_request)

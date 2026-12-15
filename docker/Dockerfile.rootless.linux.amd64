@@ -68,8 +68,11 @@ RUN groupadd drone && adduser -g drone -s /bin/sh -u 1000 drone
 # the chmod can make it readable to the unprivileged drone user.
 # Lives under /opt rather than /tmp because container runtimes frequently mount
 # a tmpfs over /tmp, which would hide the baked repository at run time.
+# Shallow because only the recent history is needed to populate a workspace,
+# and the depth is what decides how much has to be copied at clone time.
 ARG GIT_MIRROR_URL=https://github.com/kubernetes/kubernetes.git
-RUN git clone --bare "${GIT_MIRROR_URL}" /opt/git-mirror/repo && \
+ARG GIT_MIRROR_DEPTH=50
+RUN git clone --bare --depth="${GIT_MIRROR_DEPTH}" "${GIT_MIRROR_URL}" /opt/git-mirror/repo && \
     chmod -R a+rX /opt/git-mirror
 
 # Add enhanced binary with embedded scc and telemetry
