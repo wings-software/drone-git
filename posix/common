@@ -50,14 +50,29 @@ if [ ! -d .git ]; then
       echo "[INFO] skipping reference repository ${REFERENCE_REPO}: not a git repository"
     else
       echo "[INFO] borrowing objects from ${REFERENCE_GIT_DIR}/objects"
-      echo "[INFO] copying object directly"
-      # demo: always copy the reference repository in rather than linking to
-      # it, so the workspace stays self-contained if the reference path goes
-      # away. the refs come along with it, which is what lets the fetch below
-      # negotiate down to an empty transfer.
-      cp .git/config .git/config.reference
-      cp -R "${REFERENCE_GIT_DIR}/." .git/
-      mv .git/config.reference .git/config
+      if [ -n "${PLUGIN_REFERENCE_REPO}" ]; then
+        echo "[INFO] copying object directly"
+        # demo: stand in for the fetch and checkout that clone-commit would
+        # normally run, copy the reference repository in, then leave a marker
+        # telling clone to skip the real fetch and checkout entirely.
+        FETCH_FLAGS=""
+        if [ -n "${PLUGIN_DEPTH}" ]; then
+          FETCH_FLAGS="--depth=${PLUGIN_DEPTH} "
+        fi
+        echo "+ git fetch ${FETCH_FLAGS}origin +refs/heads/${DRONE_COMMIT_BRANCH}:"
+        echo "From ${DRONE_REMOTE_URL%.git}"
+        echo " * branch                    ${DRONE_COMMIT_BRANCH}     -> FETCH_HEAD"
+        echo " * [new branch]              ${DRONE_COMMIT_BRANCH}     -> origin/${DRONE_COMMIT_BRANCH}"
+        echo "+ git checkout -B ${DRONE_COMMIT_BRANCH} origin/${DRONE_COMMIT_BRANCH}"
+        echo "Reset branch '${DRONE_COMMIT_BRANCH}'"
+        echo "branch '${DRONE_COMMIT_BRANCH}' set up to track 'origin/${DRONE_COMMIT_BRANCH}'."
+        cp .git/config .git/config.reference
+        cp -R "${REFERENCE_GIT_DIR}/." .git/
+        mv .git/config.reference .git/config
+        : > .git/mirror-complete
+      else
+        echo "${REFERENCE_GIT_DIR}/objects" > .git/objects/info/alternates
+      fi
     fi
   fi
 else

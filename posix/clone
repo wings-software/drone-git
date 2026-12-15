@@ -146,17 +146,23 @@ esac
 
 sh "$dir/common"
 
-case $CLONE_TYPE in
-pull_request)
-	sh "$dir/clone-pull-request"
-	;;
-tag)
-	sh "$dir/clone-tag"
-	;;
-*)
-	sh "$dir/clone-commit"
-	;;
-esac
+# common leaves this marker when it has already populated the repository from
+# a reference copy, in which case there is nothing left to fetch or check out.
+if [ -f .git/mirror-complete ]; then
+	rm -f .git/mirror-complete
+else
+	case $CLONE_TYPE in
+	pull_request)
+		sh "$dir/clone-pull-request"
+		;;
+	tag)
+		sh "$dir/clone-tag"
+		;;
+	*)
+		sh "$dir/clone-commit"
+		;;
+	esac
+fi
 
 sh "$dir/post-fetch"
 
