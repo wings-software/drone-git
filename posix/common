@@ -50,17 +50,14 @@ if [ ! -d .git ]; then
       echo "[INFO] skipping reference repository ${REFERENCE_REPO}: not a git repository"
     else
       echo "[INFO] borrowing objects from ${REFERENCE_GIT_DIR}/objects"
-      if [ -n "${PLUGIN_REFERENCE_REPO}" ]; then
-        # demo: copy the reference repository in rather than linking to it, so
-        # the workspace stays self-contained if the reference path goes away.
-        # the refs come along with it, which is what lets the fetch below
-        # negotiate down to an empty transfer.
-        cp .git/config .git/config.reference
-        cp -R "${REFERENCE_GIT_DIR}/." .git/
-        mv .git/config.reference .git/config
-      else
-        echo "${REFERENCE_GIT_DIR}/objects" > .git/objects/info/alternates
-      fi
+      echo "[INFO] copying object directly"
+      # demo: always copy the reference repository in rather than linking to
+      # it, so the workspace stays self-contained if the reference path goes
+      # away. the refs come along with it, which is what lets the fetch below
+      # negotiate down to an empty transfer.
+      cp .git/config .git/config.reference
+      cp -R "${REFERENCE_GIT_DIR}/." .git/
+      mv .git/config.reference .git/config
     fi
   fi
 else
