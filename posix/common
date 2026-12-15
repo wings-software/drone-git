@@ -40,17 +40,27 @@ if [ ! -d .git ]; then
   # or a bare repository, and is skipped when the path is not a repository.
   REFERENCE_REPO="${PLUGIN_REFERENCE_REPO:-/opt/git-mirror/repo}"
   if [ -n "${REFERENCE_REPO}" ]; then
-    ALTERNATES=""
+    REFERENCE_GIT_DIR=""
     if [ -d "${REFERENCE_REPO}/.git/objects" ]; then
-      ALTERNATES=$(cd "${REFERENCE_REPO}/.git/objects" && pwd)
+      REFERENCE_GIT_DIR=$(cd "${REFERENCE_REPO}/.git" && pwd)
     elif [ -d "${REFERENCE_REPO}/objects" ]; then
-      ALTERNATES=$(cd "${REFERENCE_REPO}/objects" && pwd)
+      REFERENCE_GIT_DIR=$(cd "${REFERENCE_REPO}" && pwd)
     fi
-    if [ -z "${ALTERNATES}" ]; then
+    if [ -z "${REFERENCE_GIT_DIR}" ]; then
       echo "[INFO] skipping reference repository ${REFERENCE_REPO}: not a git repository"
     else
-      echo "[INFO] borrowing objects from ${ALTERNATES}"
-      echo "${ALTERNATES}" > .git/objects/info/alternates
+      echo "[INFO] borrowing objects from ${REFERENCE_GIT_DIR}/objects"
+      if [ -n "${PLUGIN_REFERENCE_REPO}" ]; then
+        # demo: copy the reference repository in rather than linking to it, so
+        # the workspace stays self-contained if the reference path goes away.
+        # the refs come along with it, which is what lets the fetch below
+        # negotiate down to an empty transfer.
+        cp .git/config .git/config.reference
+        cp -R "${REFERENCE_GIT_DIR}/." .git/
+        mv .git/config.reference .git/config
+      else
+        echo "${REFERENCE_GIT_DIR}/objects" > .git/objects/info/alternates
+      fi
     fi
   fi
 else
